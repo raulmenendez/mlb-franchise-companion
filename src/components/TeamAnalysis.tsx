@@ -1,4 +1,7 @@
-import { teamLabel, type Player } from '../types';
+import { Cross } from 'lucide-react';
+import { isInjured } from '../starters';
+import { Ic } from './Icon';
+import { teamLabel, type Franchise, type Player } from '../types';
 import { teamDepth, teamSummary, SLOTS, type PositionDepth } from '../analysis';
 import type { Gem } from '../gems';
 import { GemBadge } from './Gems';
@@ -27,7 +30,7 @@ export function TeamStats({ players, budget }: { players: Player[]; budget?: num
 }
 
 /** What a team lacks and who plays where. `gemsAt`: hidden gems who would start at a weak spot. */
-export function TeamPositions({ depth, gemsAt, onSelect }: { depth: PositionDepth[]; gemsAt: (d: PositionDepth) => Gem[]; onSelect: (p: Player) => void }) {
+export function TeamPositions({ franchise, depth, gemsAt, onSelect }: { franchise: Franchise; depth: PositionDepth[]; gemsAt: (d: PositionDepth) => Gem[]; onSelect: (p: Player) => void }) {
   const needs = depth.filter((d) => d.flags.length);
   return (
     <>
@@ -57,7 +60,7 @@ export function TeamPositions({ depth, gemsAt, onSelect }: { depth: PositionDept
             <ol>
               {d.players.slice(0, SLOTS[d.position] + 2).map((p) => (
                 <li key={p.id} className={d.starters.includes(p) ? '' : 'bench'} onClick={() => onSelect(p)}>
-                  <span className="ovr">{p.overall || '—'}</span> {p.name}
+                  <span className="ovr">{p.overall || '—'}</span> {p.name}{isInjured(franchise, p.id) && <Ic as={Cross} className="stt-x" aria-hidden={false} aria-label={t('Lesionado')} />}
                   <span className="muted"> · {p.age}{t('a')}{p.level !== 'MLB' ? ` · ${p.level}` : ''}{p.primaryPosition !== d.position ? ` · (${p.primaryPosition})` : ''}</span>
                 </li>
               ))}

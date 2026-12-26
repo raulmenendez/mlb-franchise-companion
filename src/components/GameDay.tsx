@@ -1,6 +1,6 @@
 import { findByName, lineupKey, loadLineups, norm, readLineupPhoto, realLineup, type RealLineup } from '../realLineups';
 import { Ic, Baseball } from './Icon';
-import { ArrowLeftRight, CalendarDays, Camera, ChevronLeft, ChevronRight, Images, ListOrdered, PenLine, Star } from 'lucide-react';
+import { ArrowLeftRight, CalendarDays, Camera, ChevronLeft, ChevronRight, Cross, Images, ListOrdered, PenLine, Star } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { FREE_AGENT, RETIRED, type Franchise, type Player } from '../types';
 import { myTeam, nickname, teamByAbbr, teamsOf, type LeagueTeam } from '../league';
@@ -8,7 +8,7 @@ import { MIN_GAMES, gameHeadline, type Standing } from '../headline';
 import { linesOf, playoffsOf, type Series } from '../playoffs';
 import { byPct } from '../realLeague';
 import { OPENING_DAY, gameKey, loadSchedule, realResult, record, shortDate, weekday, type Game, type Schedule } from '../schedule';
-import { battingOrder, gameKeys, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
+import { applyRoster, battingOrder, gameKeys, orderAfter, lineupDuels, namedOnly, positionDuels, probableStarters, realForm, rivalPlayers, savedResult, sideOvr, type Duel, type DuelSource, type Key } from '../gameday';
 import { isGuestId, playerOf } from '../players';
 import PlayerPicker, { type PickerOption } from './PlayerPicker';
 import NextGame from './NextGame';
@@ -17,6 +17,7 @@ import GameHeader from './GameHeader';
 import { useLogos } from '../logos';
 import { FranchiseBadge } from './Stars';
 import { leagueStars } from '../stars';
+import { isInjured, setStartersOf } from '../starters';
 import { saveRows } from '../saveStandings';
 import { myPlayoffs, playoffHeadline, type MyPlayoffs } from '../myPlayoffs';
 import { MySeriesSheet, titleOf } from './Playoffs';
@@ -49,8 +50,10 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
     const rival = teamByAbbr(franchise, game.rival);
     const real = file ? realLineup(file, game, me.abbr) : null;
     const saved = franchise.lineups?.[lineupKey(game)];
+    // What you note in the rosters (injuries, starters) is about today: games already played stay as they were.
+    const open = game.date >= day && !resultOf(game);
     // In the playoffs both rotations go on game by game.
-    const rot = probableStarters(franchise, playoffs ? { [me.abbr]: games, [game.rival]: games } : schedule, game, rival);
+    const rot = probableStarters(franchise, playoffs ? { [me.abbr]: games, [game.rival]: games } : schedule, game, rival, open);
     // Your batting order: the photo of this game, else the one you set in the game against the
     // rival starter's hand (photo of the Lineups screen).
     const hand = rot.theirs?.throws === 'L' ? 'LHP' : 'RHP';
@@ -68,13 +71,19 @@ export function useMatchup(franchise: Franchise, schedule: Schedule | null, focu
         ...photoOf(side === 'mine' ? myOrder : saved?.theirs ?? [], side === 'mine' && myOrderFrom && myOrderFrom !== 'game' ? set?.pos?.[myOrderFrom] : saved?.pos?.[side]),
       };
     };
-    const { duels, source } = lineupDuels(positionDuels(franchise, rival), { mine: sideOf('mine'), theirs: sideOf('theirs') });
+    const sides = { mine: sideOf('mine'), theirs: sideOf('theirs') };
+    const { duels: found, source } = lineupDuels(positionDuels(franchise, rival), sides);
+    // Your changes in the rosters go over the real lineup, but not over the photo of this very game.
+    let duels = found;
+    if (open && myOrderFrom !== 'game') duels = applyRoster(franchise, duels, 'mine', undefined, sides.mine.real);
+    const order = orderAfter(myOrder, myOrderFrom && myOrderFrom !== 'game' ? set?.pos?.[myOrderFrom] : saved?.pos?.mine, found, duels);
+    if (open && rival && source.theirs !== 'photo') duels = applyRoster(franchise, duels, 'theirs', rival.name, sides.theirs.real);
     // Without rosters in the save, the real probable starters by name.
     const sp = { mine: rot.mine ?? (real?.mine.sp ? namedOnly(real.mine.sp, 'SP') : undefined), theirs: rot.theirs ?? (real?.theirs.sp ? namedOnly(real.theirs.sp, 'SP') : undefined) };
     const series = games.filter((g) => g.rival === game.rival);
     const before = games.filter((g) => gameKey(g) !== gameKey(game) && (g.date < game.date || (g.date === game.date && g.n < game.n)));
     return {
-      me, day, games, resultOf, playoffs, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, picked: rot.picked, real, source, myOrder, myOrderFrom,
+      me, day, games, resultOf, playoffs, spot: playoffs?.spots[gameKey(game)], game, before, rival, duels, sp, auto: rot.auto, covers: rot.covers, picked: rot.picked, real, source, myOrder: order.ids, myOrderPos: order.spots, myOrderFrom,
       keys: gameKeys(franchise, playoffs ? NO_SCHEDULE : schedule, game, duels, sp),
       myRecord: record(before, resultOf),
       rivalForm: realForm(schedule, game.rival, game.date),
@@ -215,7 +224,7 @@ function GameStars({ m, ids, ca, cb }: { m: Matchup; ids: Set<string>; ca: strin
   );
 }
 
-function DuelRow({ label, a, b, wasA, wasB, ca, cb, stars }: { stars: Set<string>; label: string; a?: Player; b?: Player; wasA?: string; wasB?: string; ca: string; cb: string }) {
+function DuelRow({ label, a, b, wasA, wasB, forA, forB, ca, cb, stars }: { stars: Set<string>; label: string; a?: Player; b?: Player; wasA?: string; wasB?: string; /** Injured player each one covers for */ forA?: Player; forB?: Player; ca: string; cb: string }) {
   const [open, setOpen] = useState(false);
   const win = a?.overall && b?.overall ? (a.overall > b.overall ? 'a' : b.overall > a.overall ? 'b' : null) : null;
   const rows: [string, number | undefined, number | undefined][] = a && b ? ([
@@ -239,6 +248,12 @@ function DuelRow({ label, a, b, wasA, wasB, ca, cb, stars }: { stars: Set<string
         </span>
       </button>
       <TugBar a={a?.overall || undefined} b={b?.overall || undefined} ca={ca} cb={cb} />
+      {(forA || forB) && (
+        <p className="duel-was hurt">
+          <span>{forA && <><Ic as={Cross} />{t('Por {name} (lesionado)', { name: short(forA.name) })}</>}</span>
+          <span>{forB && <>{t('Por {name} (lesionado)', { name: short(forB.name) })}<Ic as={Cross} /></>}</span>
+        </p>
+      )}
       {(wasA || wasB) && (
         <p className="duel-was">
           <span>{wasA && <><Ic as={ArrowLeftRight} />{t('En la real: {name}', { name: short(wasA) })}</>}</span>
@@ -292,7 +307,7 @@ function Lineup({ franchise, m, ca, cb, onChange }: { franchise: Franchise; m: M
     return { ...rowOf(here, x.name, x.pos), elsewhere: elsewhere ? elsewhere.team ?? (m.me?.name ?? '') : undefined };
   });
   const fromGame = side === 'theirs' || m.myOrderFrom === 'game';
-  const savedPos = fromGame ? saved?.pos?.[side] : m.myOrderFrom ? franchise.myLineups?.pos?.[m.myOrderFrom] : undefined;
+  const savedPos = side === 'mine' ? m.myOrderPos : saved?.pos?.theirs;
   const sideTeam = side === 'mine' ? undefined : m.rival?.name;
   // Everyone the photo showed, also those your save has on another team or does not have.
   const saveRows: LineRow[] = (savedIds ?? []).flatMap((id, i): LineRow[] => {
@@ -415,7 +430,7 @@ function Starters({ franchise, m, ca, cb, stars, onChange, children }: { franchi
   const team = side === 'mine' ? franchise.players.filter((p) => !p.team) : rivalPlayers(franchise, rival);
   const realSp = real?.[side].sp;
   const realHere = realSp ? findByName(team, realSp) : undefined;
-  const tagOf = (p: Player) => [p.id === auto![side]?.id ? t('Probable') : '', p.id === realHere?.id ? t('En la real') : ''].filter(Boolean).join(' · ');
+  const tagOf = (p: Player) => [p.id === auto![side]?.id ? t('Probable') : '', p.id === realHere?.id ? t('En la real') : '', isInjured(franchise, p.id) ? t('Lesionado') : ''].filter(Boolean).join(' · ');
   // Whose turn it is and the real one first, then the starters and the bullpen.
   const options: PickerOption[] = team
     .filter((p) => isPitcher(p) || p.secondaryPositions.some((x) => x === 'SP' || x === 'RP'))
@@ -434,7 +449,7 @@ function Starters({ franchise, m, ca, cb, stars, onChange, children }: { franchi
         {children}
         <button className="tool" onClick={() => setOpen(true)} aria-label={t('Cambiar abridores')}><Ic as={PenLine} />{t('Cambiar')}</button>
       </div>
-      <ul className="duels"><DuelRow label="SP" a={sp!.mine} b={sp!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
+      <ul className="duels"><DuelRow label="SP" a={sp!.mine} b={sp!.theirs} forA={m.covers!.mine} forB={m.covers!.theirs} ca={ca} cb={cb} stars={stars} /></ul>
       {chosen.length > 0 && <p className="small-print muted sp-picked">{t('Elegido por ti para este partido: {teams}.', { teams: chosen.join(', ') })}</p>}
       {open && (
         <PlayerPicker key={side} title={t('Abridor del partido')} players={franchise.players} options={options} selected={sp![side]?.id} myTeam={me?.name ?? ''}
@@ -724,7 +739,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
         <Starters franchise={franchise} m={m} ca={ca} cb={cb} stars={stars} onChange={onChange}>
           <h3 className="sectiontitle">{t('Abridores probables')}</h3>
         </Starters>
-        {!(m.picked!.mine && m.picked!.theirs) && <p className="small-print muted">{franchise.myLineups?.rotation?.length ? t('Según la rotación de tu partida (foto de Starting Rotation) y el orden de los partidos. Puede variar por descansos o lesiones.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos o lesiones.')}</p>}
+        {!(m.picked!.mine && m.picked!.theirs) && <p className="small-print muted">{franchise.myLineups?.rotation?.length || setStartersOf(franchise)?.rotation ? t('Según la rotación de tu partida y el orden de los partidos. Puede variar por descansos. Las lesiones se marcan en Plantillas.') : t('Según tu rotación de 5 abridores (por OVR) y el orden de los partidos. Puede variar por descansos. Las lesiones se marcan en Plantillas.')}</p>}
       </section>
 
       <GameStars m={m} ids={stars} ca={ca} cb={cb} />
@@ -738,7 +753,7 @@ export function GameDayPage({ franchise, onChange, onBack, showBack, onOpenBrack
         </div>
         <Tally duels={m.duels!} me={m.me} rival={m.rival} />
         <ul className="duels">
-          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} wasA={d.mineWas} wasB={d.theirsWas} ca={ca} cb={cb} stars={stars} />)}
+          {m.duels!.map((d) => <DuelRow key={d.position} label={d.position} a={d.mine} b={d.theirs} wasA={d.mineWas} wasB={d.theirsWas} forA={d.mineFor} forB={d.theirsFor} ca={ca} cb={cb} stars={stars} />)}
         </ul>
         <DuelSourceNote franchise={franchise} m={m} onChange={onChange} />
         <p className="small-print muted">

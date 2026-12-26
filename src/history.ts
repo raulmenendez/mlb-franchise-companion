@@ -1,5 +1,4 @@
-import { depthChart } from './analysis';
-import { DUEL_POSITIONS } from './gameday';
+import { NINE, rosterNine, rotationOf } from './starters';
 import { myTeam, nickname, teamByAbbr, teamsOf } from './league';
 import { abbrOf, isKeyMove, type Move, type MoveIndex } from './moves';
 import { allSeries, linesOf, saveBracket, saveSeeds, seriesOfTeam, type Bracket, type RealBracket } from './playoffs';
@@ -116,8 +115,10 @@ export function rostersOf(f: Franchise): Pick<ClosedSeason, 'starters' | 'roster
     const abbr = at(p);
     if (p.level === 'MLB' && abbr !== FREE_AGENT && abbr !== RETIRED) (rosters[abbr] ??= []).push(p.name);
   }
-  const depth = depthChart(f.players);
-  const starters = [...DUEL_POSITIONS, 'SP' as const].flatMap((pos) => { const p = depth.find((d) => d.position === pos)?.starters[0]; return p ? [`${pos} ${p.name}`] : []; });
+  // The usual ones, also when somebody is injured that day.
+  const { nine } = rosterNine(f, undefined, false);
+  const ace = rotationOf(f, undefined, false).list[0];
+  const starters = [...NINE, 'SP' as const].flatMap((pos) => { const p = pos === 'SP' ? ace : nine[pos]; return p ? [`${pos} ${p.name}`] : []; });
   return { rosters, starters };
 }
 

@@ -1638,3 +1638,23 @@ button.lu-fix span { text-decoration: underline dotted; text-underline-offset: 3
 .sy-series div { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto auto auto minmax(0, 1fr) 24px; align-items: center; gap: 0.35rem; margin-top: 0.2rem; font-size: 0.85rem; }
 .sy-series div > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sy-series i + select + span { text-align: right; }
 .sy-series select { width: 3.1rem; height: 40px; padding: 0 0.3rem; font-weight: 700; }
+
+/* Injuries and starters in the rosters */
+.stt-role { display: block; margin-top: 0.1rem; color: var(--muted); font-size: 0.76rem; font-weight: 600; line-height: 1.3; }
+.stt-role.out, .stt-out, .stt-note .ic, .stt-x, .duel-was.hurt { color: #c01c28; }
+[data-theme='dark'] :is(.stt-role.out, .stt-out, .stt-note .ic, .stt-x, .duel-was.hurt) { color: #fda4af; }
+.stt-role .ic, .stt-out .ic, .stt-note .ic { width: 0.8em; height: 0.8em; margin-right: 0.2rem; }
+.stt-x { width: 0.8em; height: 0.8em; margin-left: 0.3rem; }
+.stt-out { margin: 0 0 0.6rem; font-weight: 700; }
+.stt-note { margin: 0 0 0.6rem; font-size: 0.85rem; } .stt-note p { margin: 0.15rem 0; } .stt-note .linkish { padding: 0.2rem 0; }
+.roster .stt-cell { padding: 0; width: 2.75rem; text-align: right; }
+.stt-more { display: inline-grid; place-items: center; width: 2.75rem; height: 2.75rem; padding: 0; border: none; background: none; color: var(--muted); }
+.stt-info { margin: 0 0 0.4rem; }
+.stt-menu { list-style: none; margin: 0 0 0.8rem; padding: 0; }
+.stt-menu button { display: flex; align-items: center; gap: 0.6rem; width: 100%; min-height: 46px; padding: 0.3rem 0.2rem; border: none; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); text-align: left; font-weight: 600; }
+.stt-menu .bad { color: #c01c28; } .stt-menu .ok { color: #067647; }
+[data-theme='dark'] .stt-menu .bad { color: #fda4af; } [data-theme='dark'] .stt-menu .ok { color: #32d583; }
+.stt-spots .chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.4rem; }
+.stt-spots .chip { min-width: 0; min-height: 46px; line-height: 1.15; opacity: 1; }
+.stt-spots .chip.far { border-style: dashed; color: var(--muted); }
+.stt-spots .chip small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 0.72rem; }
