@@ -3,7 +3,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Franchise } from '../types';
 import { savedResult } from '../gameday';
 import { myTeam, nickname, teamByAbbr } from '../league';
-import { dayPitchers, type DayPitchers, resultKey, surname } from '../realGame';
 import { fixturesOn, gameDays, gamesOn, realLines, type Fixture, type RealGame } from '../realLeague';
 import { addDays, gameKey, longDate, monthName, realResult, weekdayInitial, type Game, type Schedule } from '../schedule';
 import { t } from '../i18n';
@@ -102,13 +101,6 @@ export function RealResults({ franchise, schedule, today, lastDay, records, from
   const past = !!day && day < today;
   // W-L of each team after that day's games.
   const dayRecords = useMemo((): Rows => (past ? Object.fromEntries(realLines(schedule, addDays(day, 1)).map((r) => [r.abbr, [r.w, r.l]])) : {}), [schedule, day, past]);
-  const [pitchers, setPitchers] = useState<DayPitchers>({});
-  useEffect(() => {
-    let alive = true;
-    setPitchers({});
-    if (past) dayPitchers(day).then((p) => alive && setPitchers(p), () => { /* offline: the cards go without them */ });
-    return () => { alive = false; };
-  }, [day, past]);
   if (!day) return <p className="muted">{t('No hay partidos.')}</p>;
   const isMine = (g: Fixture) => g.away === me || g.home === me;
   const mineFirst = <T extends Fixture>(list: T[]) => list.sort((a, b) => Number(isMine(b)) - Number(isMine(a)));
@@ -121,7 +113,7 @@ export function RealResults({ franchise, schedule, today, lastDay, records, from
       <DayHeading day={day} note={`${n === 1 ? t('1 partido') : t('{n} partidos', { n })}${past ? '' : ` · ${t('por jugar')}`}`}
         back={day !== home ? { label: lastDay ? t('Últimos resultados') : t('Volver a tu día'), go: () => setDay(home) } : undefined} />
       <div className="st-results">
-        {results.map((g) => <ResultCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} records={dayRecords} pitchers={pitchers[resultKey(g)]} onOpen={() => onOpen(g)} />)}
+        {results.map((g) => <ResultCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} records={dayRecords} onOpen={() => onOpen(g)} />)}
         {pending.map((g) => <FixtureCard key={g.home + g.n} franchise={franchise} g={g} mine={isMine(g)} records={records} />)}
       </div>
     </>
@@ -134,9 +126,9 @@ export function highlightsUrl(away: string, home: string, day: string) {
   return `https://www.google.com/search?udm=7&q=${encodeURIComponent(`${away} at ${home} game highlights ${date}`)}`;
 }
 
-/** A real result: both teams facing each other with their W-L, the arrow towards the winner and the pitcher of the decision under each. */
-function ResultCard({ franchise, g, mine, records, pitchers, onOpen }: {
-  franchise: Franchise; g: RealGame; mine: boolean; records: Rows; pitchers?: DayPitchers[string]; onOpen: () => void;
+/** A real result: both teams facing each other with their W-L and the arrow towards the winner. The pitchers of the decision are on its page. */
+function ResultCard({ franchise, g, mine, records, onOpen }: {
+  franchise: Franchise; g: RealGame; mine: boolean; records: Rows; onOpen: () => void;
 }) {
   const me = myTeam(franchise);
   // Your result of the same game, when you noted it.
@@ -152,7 +144,6 @@ function ResultCard({ franchise, g, mine, records, pitchers, onOpen }: {
   const team = (abbr: string) => (
     <span className="rs-team"><TeamBadge team={teamByAbbr(franchise, abbr)} size="sm" /><strong>{nameOf(franchise, abbr)}</strong><small>{records[abbr]?.join('-')}</small></span>
   );
-  const pitcher = (won: boolean) => <span><small>{won ? t('Gana') : t('Pierde')}</small> {surname(won ? pitchers!.winner : pitchers!.loser)}</span>;
   return (
     <div className={`rc opens ${mine ? 'mine' : ''}`}>
       <div className="rs">
@@ -162,7 +153,6 @@ function ResultCard({ franchise, g, mine, records, pitchers, onOpen }: {
         <b className={awayWon ? '' : 'won'}>{g.homeRuns}</b>
         {team(g.home)}
       </div>
-      {pitchers && <div className="rs-p">{awayWon ? <>{pitcher(true)}{pitcher(false)}</> : <>{pitcher(false)}{pitcher(true)}</>}</div>}
       <div className="rc-links">
         <a className="rc-hl" href={highlightsUrl(away, home, g.date)} target="_blank" rel="noopener noreferrer"><PlayCircle size={15} aria-hidden />{t('Resumen')}<span className="sr-only"> ({t('abre una búsqueda de vídeos en Google')})</span></a>
         <button type="button" onClick={onOpen}>{t('Ver partido')}<span className="sr-only">: {away} - {home}</span><ChevronRight size={15} aria-hidden /></button>
