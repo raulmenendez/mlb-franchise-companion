@@ -70,16 +70,17 @@
 .wk-days button.on b, .wk-days button.on:hover b { background: var(--text); color: var(--card); font-weight: 700; }
 
 /* A real result in the list */
-.rs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 0.6rem; padding-top: 0.2rem; }
+.rs { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr); align-items: center; gap: 0.6rem; }
 .rs > b { font-family: var(--f-cond); font-size: 2rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; color: var(--muted); } .rs > b.won { color: var(--text); }
-.rs-team { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.2; text-align: center; } 
-.rs-team .badge.sm { margin: 0 0 0.25rem; }
+.rs-team { display: flex; flex-direction: column; align-items: center; min-width: 0; line-height: 1.15; text-align: center; } 
+.rs-team .badge.sm { margin: 0 0 0.15rem; }
 .rs-team strong { font-family: var(--f-cond); font-size: 0.98rem; white-space: nowrap; } .rs-team small { color: var(--muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
 .rs-mid { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-size: 0.76rem; font-weight: 500; } .rs-mid svg { color: var(--text); fill: currentColor; } .rs-mid .flip { transform: rotate(180deg); }
 @media (max-width: 359px) { .rs { gap: 0.35rem; } .rs > b { font-size: 1.7rem; } .rs-team strong { font-size: 0.85rem; } .rs-mid > span { display: none; } }
 /* The whole card opens the game; the video link stays on top. */
-.rc.opens { position: relative; } .rc.opens:hover { border-color: var(--muted); }
-.rc-links { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.15rem; }
-.rc-hl { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2.25rem; color: var(--ink); font-size: 0.8rem; font-weight: 600; text-decoration: none; } .rc-hl:hover { text-decoration: underline; }
-.rc-links button { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 2.25rem; padding: 0; border: none; background: none; color: var(--text); font-size: 0.8rem; font-weight: 600; }
+.rc.opens { position: relative; padding: 0.4rem 0.7rem 0; } .rc.opens:hover { border-color: var(--muted); }
+.rc-links { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: -0.15rem; }
+.rc-hl { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: 0.3rem; min-height: 2rem; color: var(--ink); font-size: 0.8rem; font-weight: 600; text-decoration: none; } .rc-hl:hover { text-decoration: underline; }
+.rc-links button { display: inline-flex; align-items: center; gap: 0.15rem; min-height: 2rem; padding: 0; border: none; background: none; color: var(--text); font-size: 0.8rem; font-weight: 600; }
 .rc-links button::after { content: ''; position: absolute; inset: 0; border-radius: 12px; }
+.rc.opens .rc-mine { margin: 0 0 0.4rem; }
