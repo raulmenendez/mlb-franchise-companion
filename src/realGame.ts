@@ -89,22 +89,6 @@ async function findGame(g: RealGame): Promise<ApiGame> {
   return moved;
 }
 
-const ABBR_OF = Object.fromEntries(Object.entries(TEAM_ID).map(([abbr, id]) => [id, abbr]));
-/** Two games of a day with the same teams and score would share the key: too rare to matter. */
-export const resultKey = (g: { away: string; home: string; awayRuns: number; homeRuns: number }) => `${g.away}-${g.home}-${g.awayRuns}-${g.homeRuns}`;
-export type DayPitchers = Record<string, { winner: string; loser: string }>;
-/** Winning and losing pitcher of each real game of a day, in one request. A game moved by rain is not there. */
-export async function dayPitchers(day: string): Promise<DayPitchers> {
-  const out: DayPitchers = {};
-  for (const g of (await ask<{ dates?: { games: ApiGame[] }[] }>(`schedule?sportId=1&gameType=R&date=${day}&hydrate=decisions`)).dates?.flatMap((d) => d.games) ?? []) {
-    const { winner, loser } = g.decisions ?? {};
-    const { away, home } = g.teams;
-    if (winner && loser && away.score != null && home.score != null)
-      out[resultKey({ away: ABBR_OF[away.team.id], home: ABBR_OF[home.team.id], awayRuns: away.score, homeRuns: home.score })] = { winner: winner.fullName, loser: loser.fullName };
-  }
-  return out;
-}
-
 const best = (list: { name: string; value: number }[]): Mark | undefined => {
   const value = Math.max(0, ...list.map((x) => x.value));
   return value ? { names: list.filter((x) => x.value === value).map((x) => x.name), value } : undefined;

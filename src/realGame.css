@@ -76,7 +76,6 @@
 .rs-team .badge.sm { margin: 0 0 0.25rem; }
 .rs-team strong { font-family: var(--f-cond); font-size: 0.98rem; white-space: nowrap; } .rs-team small { color: var(--muted); font-size: 0.76rem; font-variant-numeric: tabular-nums; }
 .rs-mid { display: inline-flex; align-items: center; gap: 0.25rem; color: var(--muted); font-size: 0.76rem; font-weight: 500; } .rs-mid svg { color: var(--text); fill: currentColor; } .rs-mid .flip { transform: rotate(180deg); }
-.rs-p { display: flex; justify-content: space-between; gap: 0.75rem; margin-top: 0.45rem; font-size: 0.8rem; } .rs-p > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .rs-p small { color: var(--muted); font-size: 0.74rem; }
 @media (max-width: 359px) { .rs { gap: 0.35rem; } .rs > b { font-size: 1.7rem; } .rs-team strong { font-size: 0.85rem; } .rs-mid > span { display: none; } }
 /* The whole card opens the game; the video link stays on top. */
 .rc.opens { position: relative; } .rc.opens:hover { border-color: var(--muted); }
