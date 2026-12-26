@@ -1,11 +1,12 @@
 import { Ic } from './Icon';
-import { Camera } from 'lucide-react';
-import { useState } from 'react';
+import { Camera, Images } from 'lucide-react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { isMine, isRetired, type Franchise, type Player, type Position } from '../types';
 import { DEFAULT_PREP, loadImage, recognizeTable } from '../ocr';
 import { readRoster } from '../rosterOcr';
 import { closestPlayer } from '../players';
 import { newId } from '../storage';
+import { isTouch } from './SyncPhotos';
 import { t } from '../i18n';
 
 interface Row { side: 'give' | 'get' | 'skip'; player: Player; known: boolean; raw: string }
@@ -16,6 +17,9 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
   const [progress, setProgress] = useState(0);
   const [rows, setRows] = useState<Row[]>([]);
   const [error, setError] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
+  const touch = isTouch();
 
   const read = async (file?: File) => {
     if (!file) return;
@@ -44,6 +48,12 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
     } finally { setBusy(false); }
   };
 
+  const onFile = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    void read(file);
+  };
+
   const apply = () => {
     onRead(rows.filter((r) => r.side === 'give').map((r) => r.player.id), rows.filter((r) => r.side === 'get').map((r) => r.player));
     setRows([]);
@@ -52,9 +62,12 @@ export default function TradeFromPhoto({ franchise, onRead }: { franchise: Franc
   return (
     <section className="card">
       <div className="row" style={{ margin: 0 }}>
-        <label className="filebtn">{busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : <><Ic as={Camera} />{t('Leer oferta desde foto')}</>}
-          <input type="file" accept="image/*" hidden disabled={busy} onChange={(e) => read(e.target.files?.[0])} />
-        </label>
+        <input ref={input} type="file" accept="image/*" hidden onChange={onFile} />
+        <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+        <button type="button" disabled={busy} onClick={() => (touch ? camera : input).current?.click()}>
+          {busy ? `${t('Leyendo…')} ${Math.round(progress * 100)}%` : <><Ic as={Camera} />{t('Leer oferta desde foto')}</>}
+        </button>
+        {touch && !busy && <button type="button" onClick={() => input.current?.click()}><Ic as={Images} />{t('Galería')}</button>}
         <span className="muted">{t('Haz una foto a la pantalla de la oferta de traspaso.')}</span>
       </div>
       {error && <p className="error">{error}</p>}
