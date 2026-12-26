@@ -16,7 +16,8 @@ import { Crest, SeedPicks, nameOf, titleOf } from './Playoffs';
 import TeamSelect from './TeamSelect';
 import { t } from '../i18n';
 
-const isTouch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
+/** Phone or tablet: the photo buttons open the camera straight away. */
+export const isTouch = () => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches;
 
 /**
  * «Sincroniza con fotos», as in the basketball app: one button for every screen of your save.
