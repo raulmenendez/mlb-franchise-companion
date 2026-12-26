@@ -195,6 +195,10 @@ export interface Franchise {
   starters?: Record<string, { mine?: string; theirs?: string }>;
   /** Your team as set in the game's Lineups screens: batting orders vs right/left-handers and the rotation (player ids, in order). */
   myLineups?: { RHP?: string[]; LHP?: string[]; rotation?: string[]; /** Positions of each order, as in the photo */ pos?: { RHP?: string[]; LHP?: string[] } };
+  /** Players you marked as injured in the rosters, by id, with who starts in their place if you chose him. */
+  injured?: Record<string, { sub?: string }>;
+  /** Starters you changed by hand in the rosters, by team id: who plays at each position, and the rotation (player ids). */
+  setStarters?: Record<string, { at?: Partial<Record<Position, string>>; rotation?: string[] }>;
   /** Real moves of the season you decided on, by move id. `prev`: where each player it took was before (null = your team). `to`: team he signed with in your save, when it was another. */
   moves?: Record<string, { s: 'done' | 'skipped'; prev?: Record<string, string | null>; to?: string }>;
   /** Changes of team you made by hand */

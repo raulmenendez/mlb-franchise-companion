@@ -6,6 +6,7 @@ import { teamDepth, teamSummary } from '../analysis';
 import { byDivision, myTeam, nickname, teamsOf, type LeagueTeam } from '../league';
 import { headline, leagueStars, type StarMove } from '../stars';
 import { norm } from '../realLineups';
+import { depthWithStarters } from '../starters';
 import { isFreeAgent, isRetired, levelLabel, teamLabel, type Franchise, type Player } from '../types';
 import { t } from '../i18n';
 import type { Reality, RealPlayer } from '../reality';
@@ -137,9 +138,9 @@ export default function Teams({ franchise, changes, onChange, onOpenMove, onSele
           {view === 'players'
             ? <>
                 {s && <TeamStarsCard s={s} franchise={franchise} changes={changes.filter((c) => c.teams.includes(team.abbr))} onChange={onChange} onSelect={onSelect} onOpenMove={onOpenMove} />}
-                <Roster key={team.id} franchise={franchise} players={players} stars={s} onChange={onChange} onSelect={onSelect} onAdd={() => onAdd(mine ? undefined : team.name)} onPhoto={onPhoto} />
+                <Roster key={team.id} franchise={franchise} team={mine ? undefined : team.name} players={players} stars={s} onChange={onChange} onSelect={onSelect} onAdd={() => onAdd(mine ? undefined : team.name)} onPhoto={onPhoto} />
               </>
-            : players.length ? <TeamPositions depth={depth} gemsAt={(d) => gemsFor(gems, d).slice(0, 2)} onSelect={onSelect} />
+            : players.length ? <TeamPositions franchise={franchise} depth={depthWithStarters(franchise, mine ? undefined : team.name, depth)} gemsAt={(d) => gemsFor(gems, d).slice(0, 2)} onSelect={onSelect} />
               : <p className="muted">{t('Añade jugadores o impórtalos desde el menú, en Datos y liga, para ver el análisis del equipo.')}</p>}
           </>}
         </>

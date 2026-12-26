@@ -1,16 +1,17 @@
 /** Game Day: everything about one game of your team (rival, records, probable starters, duels by position, keys). */
-import { depthChart, SLOTS, teamDepth } from './analysis';
+import { depthChart, teamDepth } from './analysis';
 import { myTeam, teamByAbbr, type LeagueTeam } from './league';
 import { playerOf } from './players';
 import { lineupKey } from './realLineups';
 import { gameKey, realResult, record, type Game, type Schedule } from './schedule';
-import { isMine, type Franchise, type Player, type Position } from './types';
+import { type Franchise, type Player, type Position } from './types';
+import { NINE, rotationOf, settleNine, type Nine } from './starters';
 import { t } from './i18n';
 
-export const DUEL_POSITIONS: Position[] = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF', 'DH'];
+export const DUEL_POSITIONS = NINE;
 
-/** `mineWas`/`theirsWas`: the real player at that position when your photo puts someone else. */
-export interface Duel { position: Position; mine?: Player; theirs?: Player; mineWas?: string; theirsWas?: string }
+/** `mineWas`/`theirsWas`: the real player at that position when your photo puts someone else. `mineFor`/`theirsFor`: the injured player he covers for. */
+export interface Duel { position: Position; mine?: Player; theirs?: Player; mineWas?: string; theirsWas?: string; mineFor?: Player; theirsFor?: Player }
 
 /** A real starter who is not in your save yet: just his name, with no ratings. */
 export function namedOnly(name: string, pos: string, team?: string): Player {
@@ -61,6 +62,36 @@ export function lineupDuels(base: Duel[], lineups: Record<'mine' | 'theirs', { r
   return { duels, source };
 }
 
+/** Applies to one side of the duels the starters you changed and the injuries you noted in its roster. */
+export function applyRoster(f: Franchise, duels: Duel[], side: 'mine' | 'theirs', team: string | undefined, real: LineupEntry[]): Duel[] {
+  const base: Nine = Object.fromEntries(duels.map((d) => [d.position, d[side]]));
+  const { nine, covers } = settleNine(f, team, base);
+  const [was, covered] = side === 'mine' ? (['mineWas', 'mineFor'] as const) : (['theirsWas', 'theirsFor'] as const);
+  return duels.map((d) => {
+    const p = nine[d.position];
+    if (p?.id === d[side]?.id) return d;
+    const r = real.find((x) => x.pos === d.position);
+    const same = !!r && !!p && (r.player ? r.player.id === p.id : r.name === p.name);
+    return { ...d, [side]: p, [covered]: covers[d.position], [was]: r && p && !same ? r.name : undefined };
+  });
+}
+
+/** Your batting order with those same changes: whoever comes in bats where the one he replaces did. */
+export function orderAfter(order: string[], pos: (string | undefined)[] | undefined, before: Duel[], after: Duel[]) {
+  const spotOf = (list: Duel[], id: string) => list.find((d) => d.mine?.id === id)?.position;
+  const entering = after.flatMap((d) => (d.mine && !spotOf(before, d.mine.id) && !order.includes(d.mine.id) ? [{ id: d.mine.id, pos: d.position }] : []));
+  const ids: string[] = [];
+  const spots: string[] = [];
+  order.forEach((id, i) => {
+    const old = spotOf(before, id);
+    if (!old || spotOf(after, id)) { ids.push(id); spots.push((old && spotOf(after, id)) || pos?.[i] || ''); return; }
+    const at = Math.max(0, entering.findIndex((x) => x.pos === old));
+    const [sub] = entering.splice(at, 1);
+    if (sub) { ids.push(sub.id); spots.push(sub.pos); }
+  });
+  return { ids, spots };
+}
+
 /** Results noted in your save, keyed by game. */
 export const savedResult = (f: Franchise, g: Game) => f.results?.[gameKey(g)] ?? null;
 
@@ -102,20 +133,16 @@ export function positionDuels(f: Franchise, rival?: LeagueTeam): Duel[] {
   }));
 }
 
-/** Five-man rotation, best first: the probable starter of a game goes by how many games came before it. */
-function rotation(players: Player[]) {
-  const sp = teamDepth(players).find((d) => d.position === 'SP');
-  return (sp?.starters ?? []).slice(0, SLOTS.SP);
-}
-
-/** Each side's starter: the one you chose for this game, else the one whose turn it is (`auto`). */
-export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: LeagueTeam) {
+/**
+ * Each side's starter: the one you chose for this game, else the one whose turn it is (`auto`): a game
+ * goes by how many came before it. `injuries`: the ones you noted count (not in games already played).
+ */
+export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: LeagueTeam, injuries = true) {
   const me = myTeam(f);
   const idx = me ? (s[me.abbr] ?? []).findIndex((g) => gameKey(g) === gameKey(game)) : 0;
-  // Your rotation as set in the game (photo of Starting Rotation), else the best five by OVR.
-  const set = (f.myLineups?.rotation ?? []).map((id) => f.players.find((p) => p.id === id && isMine(p))).filter((p): p is Player => !!p);
-  const mineRot = set.length >= 3 ? set : rotation(f.players.filter(isMine));
-  const theirRot = rotation(rivalPlayers(f, rival));
+  const rot = { mine: rotationOf(f, undefined, injuries), theirs: rival ? rotationOf(f, rival.name, injuries) : { list: [], covers: new Map<string, Player>() } };
+  const mineRot = rot.mine.list;
+  const theirRot = rot.theirs.list;
   const rivalIdx = (s[game.rival] ?? []).findIndex((g) => g.date === game.date && g.n === game.n);
   const auto = {
     mine: mineRot.length ? mineRot[Math.max(0, idx) % mineRot.length] : undefined,
@@ -126,7 +153,12 @@ export function probableStarters(f: Franchise, s: Schedule, game: Game, rival?: 
     mine: chosen?.mine ? playerOf(f.players, chosen.mine, 'SP') : undefined,
     theirs: chosen?.theirs ? playerOf(f.players, chosen.theirs, 'SP') : undefined,
   };
-  return { mine: picked.mine ?? auto.mine, theirs: picked.theirs ?? auto.theirs, auto, picked: { mine: !!picked.mine, theirs: !!picked.theirs } };
+  /** The injured pitcher each one covers for */
+  const covers = {
+    mine: !picked.mine && auto.mine ? rot.mine.covers.get(auto.mine.id) : undefined,
+    theirs: !picked.theirs && auto.theirs ? rot.theirs.covers.get(auto.theirs.id) : undefined,
+  };
+  return { mine: picked.mine ?? auto.mine, theirs: picked.theirs ?? auto.theirs, auto, covers, picked: { mine: !!picked.mine, theirs: !!picked.theirs } };
 }
 
 /** Average OVR of a side's starters (the nine positions plus the starting pitcher). */

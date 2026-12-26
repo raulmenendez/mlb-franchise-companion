@@ -10,6 +10,7 @@ import { bracketOf, fixScoreOf, joinReads, type BracketRead, type FixedScores } 
 import { LEAGUE_KEYS, SEEDS, allSeries, leagueName, playoffsOf, sameSeeds, saveBracket, saveSeeds, standingsSeeds } from '../playoffs';
 import { placed, saveRows, withRows } from '../saveStandings';
 import { matchPlayer } from '../players';
+import { resetStarters } from '../starters';
 import { newId } from '../storage';
 import { Crest, SeedPicks, nameOf, titleOf } from './Playoffs';
 import TeamSelect from './TeamSelect';
@@ -231,6 +232,8 @@ function SyncSheet({ franchise, schedule, onChange, files, onClose }: {
       // Your batting order vs right- or left-handers, or your rotation, as set in the game.
       if (mine && ls && (ls.vs || ls.rotation) && ids.length >= 3) {
         const cur = f.myLineups ?? {};
+        // The photo is newer than what you changed by hand.
+        f = resetStarters(f, undefined, ls.rotation ? 'rotation' : 'at');
         f.myLineups = ls.rotation ? { ...cur, rotation: ids } : { ...cur, [ls.vs!]: ids, pos: { ...(cur.pos ?? {}), [ls.vs!]: posList } };
       }
       n += ids.length;
